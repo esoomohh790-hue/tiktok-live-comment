@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -178,9 +179,30 @@ public class CommentService extends AccessibilityService {
         return item;
     }
 
-    private boolean isTikTokForeground() {
+    private AccessibilityNodeInfo getActiveRootSafe() {
         try {
             AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root != null) {
+                return root;
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && getWindows() != null) {
+                for (AccessibilityWindowInfo win : getWindows()) {
+                    if (win != null && win.isActive() && win.getRoot() != null) {
+                        return win.getRoot();
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private boolean isTikTokForeground() {
+        try {
+            AccessibilityNodeInfo root = getActiveRootSafe();
             if (root == null) {
                 return false;
             }
@@ -194,7 +216,7 @@ public class CommentService extends AccessibilityService {
 
     private boolean sendSingleComment(String text) {
         try {
-            AccessibilityNodeInfo root = getRootInActiveWindow();
+            AccessibilityNodeInfo root = getActiveRootSafe();
             if (root == null) {
                 return false;
             }
@@ -218,7 +240,7 @@ public class CommentService extends AccessibilityService {
 
             sleepSafe(300);
 
-            AccessibilityNodeInfo freshRoot = getRootInActiveWindow();
+            AccessibilityNodeInfo freshRoot = getActiveRootSafe();
             AccessibilityNodeInfo sendBtn = freshRoot != null ? findSendButton(freshRoot) : null;
             if (sendBtn != null) {
                 boolean clicked = sendBtn.performAction(AccessibilityNodeInfo.ACTION_CLICK);
@@ -289,7 +311,7 @@ public class CommentService extends AccessibilityService {
         for (String id : knownIds) {
             List<AccessibilityNodeInfo> found = safeFindByViewId(root, id);
             for (AccessibilityNodeInfo n : found) {
-                if (n != null && n.isClickable() && n.isEnabled()) {
+                if (n != null && n.isClickable()) {
                     return n;
                 }
             }
@@ -310,7 +332,7 @@ public class CommentService extends AccessibilityService {
         if (node == null) {
             return null;
         }
-        if (node.isEditable() && node.isEnabled()) {
+        if (node.isEditable()) {
             return node;
         }
         int count = node.getChildCount();
@@ -333,7 +355,7 @@ public class CommentService extends AccessibilityService {
         CharSequence desc = node.getContentDescription();
         CharSequence txt = node.getText();
         String combined = ((desc != null ? desc.toString() : "") + " " + (txt != null ? txt.toString() : "")).toLowerCase();
-        if (node.isClickable() && node.isEnabled() &&
+        if (node.isClickable() &&
             (combined.contains("send") || combined.contains("post") || combined.contains("إرسال") || combined.contains("نشر"))) {
             return node;
         }
