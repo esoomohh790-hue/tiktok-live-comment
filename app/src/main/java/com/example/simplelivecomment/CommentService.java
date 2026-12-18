@@ -223,7 +223,16 @@ public class CommentService extends AccessibilityService {
 
             AccessibilityNodeInfo input = findCommentInput(root);
             if (input == null) {
-                return false;
+                boolean opened = openLiveCommentBox(root);
+                if (!opened) {
+                    return false;
+                }
+                sleepSafe(450);
+                AccessibilityNodeInfo openedRoot = getActiveRootSafe();
+                input = openedRoot != null ? findCommentInput(openedRoot) : null;
+                if (input == null) {
+                    return false;
+                }
             }
 
             input.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
@@ -256,6 +265,49 @@ public class CommentService extends AccessibilityService {
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    private boolean openLiveCommentBox(AccessibilityNodeInfo root) {
+        AccessibilityNodeInfo trigger = findCommentTriggerRecursive(root);
+        if (trigger == null) {
+            return false;
+        }
+        if (trigger.isClickable() && trigger.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            return true;
+        }
+        AccessibilityNodeInfo parent = trigger.getParent();
+        while (parent != null) {
+            if (parent.isClickable() && parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                return true;
+            }
+            parent = parent.getParent();
+        }
+        return false;
+    }
+
+    private AccessibilityNodeInfo findCommentTriggerRecursive(AccessibilityNodeInfo node) {
+        if (node == null) {
+            return null;
+        }
+        CharSequence txt = node.getText();
+        CharSequence desc = node.getContentDescription();
+        String combined = ((txt != null ? txt.toString() : "") + " " + (desc != null ? desc.toString() : "")).toLowerCase();
+        if (combined.contains("type") || combined.contains("comment") || combined.contains("تعليق") || combined.contains("اكتب")) {
+            if (!node.isEditable()) {
+                return node;
+            }
+        }
+        int count = node.getChildCount();
+        for (int i = 0; i < count; i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child != null) {
+                AccessibilityNodeInfo match = findCommentTriggerRecursive(child);
+                if (match != null) {
+                    return match;
+                }
+            }
+        }
+        return null;
     }
 
     private boolean setTextIntoNode(AccessibilityNodeInfo node, String text) {
