@@ -4,8 +4,6 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -30,7 +28,6 @@ public class MainActivity extends AppCompatActivity {
     private EditText etRepeatCount;
     private CheckBox cbRandomOrder;
     private TextView tvServiceBadge;
-    private TextView tvOverlayStatus;
     private TextView tvStatus;
     private TextView tvSentCount;
     private TextView tvCommentsCount;
@@ -66,7 +63,7 @@ public class MainActivity extends AppCompatActivity {
         root.addView(tvTitle);
 
         TextView tvSubtitle = new TextView(this);
-        tvSubtitle.setText("فقاعة عائمة داخل تيك توك + إرسال تلقائي بدون روت");
+        tvSubtitle.setText("إرسال تلقائي عبر AccessibilityService بدون روت");
         tvSubtitle.setTextSize(13f);
         tvSubtitle.setTextColor(Color.parseColor("#6B7280"));
         tvSubtitle.setPadding(0, dp(2), 0, dp(14));
@@ -92,15 +89,10 @@ public class MainActivity extends AppCompatActivity {
         topStatusRow.addView(tvServiceBadge);
         statusCard.addView(topStatusRow);
 
-        tvOverlayStatus = new TextView(this);
-        tvOverlayStatus.setTextSize(13f);
-        tvOverlayStatus.setPadding(0, dp(8), 0, 0);
-        statusCard.addView(tvOverlayStatus);
-
         tvStatus = new TextView(this);
         tvStatus.setTextSize(14f);
         tvStatus.setTextColor(Color.parseColor("#374151"));
-        tvStatus.setPadding(0, dp(6), 0, dp(6));
+        tvStatus.setPadding(0, dp(10), 0, dp(6));
         statusCard.addView(tvStatus);
 
         tvSentCount = new TextView(this);
@@ -176,11 +168,6 @@ public class MainActivity extends AppCompatActivity {
         root.addView(btnStop);
 
         addSpacer(root, 8);
-        Button btnOverlay = createActionButton("الظهور فوق التطبيقات (الفقاعة العائمة)", "#2563EB", "#FFFFFF");
-        btnOverlay.setOnClickListener(v -> openOverlaySettings());
-        root.addView(btnOverlay);
-
-        addSpacer(root, 8);
         Button btnAccessibility = createActionButton("إعدادات إمكانية الوصول", "#1E293B", "#FFFFFF");
         btnAccessibility.setOnClickListener(v -> openAccessibilitySettings());
         root.addView(btnAccessibility);
@@ -251,32 +238,9 @@ public class MainActivity extends AppCompatActivity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    private boolean hasOverlayPermission() {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
-    }
-
-    private void openOverlaySettings() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                Intent intent = new Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:" + getPackageName())
-                );
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intent);
-            } catch (Exception e) {
-                Toast.makeText(MainActivity.this, "تعذر فتح إعدادات الظهور فوق التطبيقات", Toast.LENGTH_SHORT).show();
-            }
-        }
-    }
-
     @Override
     protected void onResume() {
         super.onResume();
-        CommentService svc = CommentService.getInstance();
-        if (svc != null) {
-            svc.syncOverlayVisibility();
-        }
         updateStatusUi();
         uiHandler.removeCallbacks(refreshRunnable);
         uiHandler.post(refreshRunnable);
@@ -336,12 +300,6 @@ public class MainActivity extends AppCompatActivity {
 
         Config.saveRandomOrder(this, cbRandomOrder.isChecked());
 
-        if (!hasOverlayPermission()) {
-            Toast.makeText(MainActivity.this, "فعّل الظهور فوق التطبيقات لظهور الفقاعة داخل تيك توك", Toast.LENGTH_LONG).show();
-            openOverlaySettings();
-            return;
-        }
-
         CommentService service = CommentService.getInstance();
         if (service == null) {
             Toast.makeText(MainActivity.this, "فعّل خدمة إمكانية الوصول أولًا", Toast.LENGTH_LONG).show();
@@ -350,7 +308,6 @@ public class MainActivity extends AppCompatActivity {
         }
 
         service.startLoop();
-        service.syncOverlayVisibility();
         updateStatusUi();
         Toast.makeText(MainActivity.this, "تم الحفظ وبدء التشغيل", Toast.LENGTH_SHORT).show();
     }
@@ -377,14 +334,6 @@ public class MainActivity extends AppCompatActivity {
 
     private void updateStatusUi() {
         updateCommentsCounter();
-        boolean overlayOk = hasOverlayPermission();
-        tvOverlayStatus.setText(overlayOk
-            ? "الفقاعة العائمة: مفعلة (تظهر عند فتح تيك توك)"
-            : "الفقاعة العائمة: غير مفعلة — اضغط زر الظهور فوق التطبيقات");
-        tvOverlayStatus.setTextColor(overlayOk
-            ? Color.parseColor("#047857")
-            : Color.parseColor("#B45309"));
-
         CommentService service = CommentService.getInstance();
         GradientDrawable badgeBg = new GradientDrawable();
         badgeBg.setCornerRadius(dp(999));
